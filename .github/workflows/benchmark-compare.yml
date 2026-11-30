@@ -64,6 +64,8 @@ jobs:
     name: Compare on runner ${{ matrix.runner }}
     needs: build
     runs-on: ubuntu-latest
+    # A run normally takes about 3 minutes
+    timeout-minutes: 15
     permissions:
       contents: read
     strategy:

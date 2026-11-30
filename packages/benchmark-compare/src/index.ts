@@ -45,24 +45,22 @@ const startWorker = (path: string) => {
   const worker = new Worker(new URL('./worker.ts', import.meta.url), {
     workerData: { path: resolve(path), warmupTime },
   })
-  worker.unref()
   // Requests are sent one at a time, so there is at most one pending
   let pending:
     { resolve: (r: Response) => void; reject: (e: unknown) => void } | undefined
   worker.on('message', (response: Response) => pending?.resolve(response))
   worker.on('error', (error) => pending?.reject(error))
-  return (request: Request) =>
+  const run = (request: Request) =>
     new Promise<Response>((resolve, reject) => {
       pending = { resolve, reject }
       worker.postMessage(request)
     })
+  return { run, stop: () => worker.terminate() }
 }
 
-const builds: { label: Label; run: ReturnType<typeof startWorker> }[] = [
-  ...(args.base
-    ? [{ label: 'base' as const, run: startWorker(args.base) }]
-    : []),
-  { label: 'head' as const, run: startWorker(args.head) },
+const builds: ({ label: Label } & ReturnType<typeof startWorker>)[] = [
+  ...(args.base ? [{ label: 'base' as const, ...startWorker(args.base) }] : []),
+  { label: 'head' as const, ...startWorker(args.head) },
 ]
 
 const measure = async (caseIndex: number) => {
@@ -108,6 +106,8 @@ for (const [caseIndex, { group, fn, input }] of selected) {
   results.push({ group, fn, input, ...result })
   console.error(`${fn} (${input}): base ${result.base}, head ${result.head}`)
 }
+// The workers keep the process alive until they're stopped
+await Promise.all(builds.map(({ stop }) => stop()))
 
 const run: RunResult = {
   node: process.versions.node,
