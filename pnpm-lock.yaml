@@ -191,6 +191,12 @@ importers:
         specifier: workspace:*
         version: link:../pure-parse
 
+  packages/benchmark-compare:
+    devDependencies:
+      tinybench:
+        specifier: 6.2.4
+        version: 6.2.4
+
   packages/pure-parse:
     devDependencies:
       '@egjs/flicking-plugins':
