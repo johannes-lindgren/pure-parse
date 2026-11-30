@@ -1,0 +1,15 @@
+{
+  "name": "benchmark-compare",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node ./src/index.ts",
+    "check:types": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "pure-parse": "workspace:*",
+    "typescript": "6.0.3"
+  }
+}
