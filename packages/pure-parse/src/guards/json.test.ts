@@ -64,4 +64,13 @@ describe('isJsonValue', () => {
     }
     expect(isJsonValue(complexJson)).toEqual(true)
   })
+  it('validates sparse arrays', () => {
+    expect(isJsonValue([, 1])).toEqual(true)
+  })
+  it('invalidates deeply nested non-JSON values', () => {
+    expect(isJsonValue({ a: [{ b: [undefined] }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: new Date() }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: () => 1 }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: Symbol() }] })).toEqual(false)
+  })
 })
