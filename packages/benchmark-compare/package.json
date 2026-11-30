@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node ./src/index.js"
+    "start": "node ./src/index.ts",
+    "check:types": "tsc"
   },
   "devDependencies": {
-    "tinybench": "6.2.4"
+    "@types/node": "26.6.6",
+    "pure-parse": "workspace:*",
+    "typescript": "6.0.3"
   }
 }
