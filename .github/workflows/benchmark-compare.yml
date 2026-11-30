@@ -99,7 +99,8 @@ jobs:
           node src/index.ts \
             --base "$RUNNER_TEMP/base/dist/index.js" \
             --head "$RUNNER_TEMP/head/dist/index.js" \
-            --rounds 100 \
+            --pairs 5 \
+            --rounds 20 \
             --json "$RUNNER_TEMP/result-$RUNNER_INDEX.json"
       - name: Upload result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

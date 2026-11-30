@@ -1,10 +1,13 @@
 // Turns the results of one or more runs into a Markdown comment
-import { changeInterval, mean, median, type Change } from './stats.ts'
+import { changeInterval, median, type Change } from './stats.ts'
 
 /** The result of one run of the benchmark, on one machine */
 export type RunResult = {
   node: string
   cpu: string
+  /** Fresh pairs of workers, one after the other */
+  pairs: number
+  /** Rounds per case and pair */
   rounds: number
   roundTime: number
   warmupTime: number
@@ -18,10 +21,10 @@ export type CaseResult = {
   /** Median operations per second, if the build has this case */
   base?: number
   head?: number
-  /** Calls per build, over all rounds */
+  /** Calls per build, over all pairs and rounds */
   calls: number
-  /** log(head / base) per round, when comparing */
-  logRatios?: number[]
+  /** Per pair of workers, the mean log(head / base) over its rounds */
+  changes?: number[]
 }
 
 export type Labels = { base: string; head: string }
@@ -40,9 +43,9 @@ type Row = {
 }
 
 /**
- * Combines the runs: with several runs, the confidence interval is computed
- * across the runs, from each run's mean change. With one run, it's computed
- * across the rounds.
+ * Combines the runs. The confidence interval is computed across the pairs of
+ * workers of all runs: rounds within a pair aren't independent, since they
+ * share the JIT state of the same two workers.
  */
 const combine = (runs: RunResult[]): Row[] =>
   runs[0]!.cases.map((first, i) => {
@@ -53,11 +56,8 @@ const combine = (runs: RunResult[]): Row[] =>
         ? median(values as number[])
         : undefined
     }
-    const logRatios = results.map((r) => r.logRatios)
-    const change = logRatios.every((l) => l?.length)
-      ? changeInterval(
-          runs.length > 1 ? (logRatios as number[][]).map(mean) : logRatios[0]!,
-        )
+    const change = results.every((r) => r.changes?.length)
+      ? changeInterval(results.flatMap((r) => r.changes!))
       : undefined
     return {
       group: first.group,
@@ -102,7 +102,7 @@ const formatCount = (n: number) =>
 
 export const report = (runs: RunResult[], labels: Labels): string => {
   const rows = combine(runs)
-  const { rounds, roundTime, warmupTime } = runs[0]!
+  const { pairs, rounds, roundTime, warmupTime } = runs[0]!
   const machines = runs.length
   const comparing = rows.some((r) => r.change)
   const { base, head } = labels
@@ -135,13 +135,15 @@ export const report = (runs: RunResult[], labels: Labels): string => {
     '',
   ]
 
-  const n = machines * rounds
+  const samples = machines * pairs
+  const n = samples * rounds
   const fewestCalls = Math.min(...rows.map((r) => r.calls))
   const mostCalls = Math.max(...rows.map((r) => r.calls))
   const cpus = [...new Set(runs.map((r) => r.cpu))].join(', ')
   const nodes = [...new Set(runs.map((r) => r.node))].join(', ')
   const where =
     machines > 1 ? `${machines} runners (separate machines)` : 'one machine'
+  const pairWord = pairs === 1 ? 'pair' : 'pairs'
 
   const lines = [
     '<!-- benchmark-compare -->',
@@ -157,15 +159,13 @@ export const report = (runs: RunResult[], labels: Labels): string => {
     '<details>',
     '<summary>How to read this</summary>',
     '',
-    `**Sample size.** The benchmark ran on ${where}, with ${rounds} rounds per case on each, so n = ${n} measurements per build and case. In each round, ${comparing ? 'both builds run back to back, in alternating order, and each' : 'the build'} is called repeatedly for ${roundTime} ms. Every case is warmed up for ${warmupTime} ms before the first measurement, and each build runs in its own worker thread, so the builds can't affect each other's JIT optimizations. In total, each build was called ${formatCount(fewestCalls)} to ${formatCount(mostCalls)} times per case, depending on how fast the case is.`,
+    `**Sample size.** The benchmark ran on ${where}. ${machines > 1 ? 'Each runner' : 'It'} started ${pairs} fresh ${pairWord} of workers, one after the other, and measured ${rounds} rounds per case with each pair, so n = ${n} measurements per build and case. ${comparing ? "Each pair has one worker thread per build, so the builds can't affect each other's JIT optimizations. In each round, both builds run back to back, in alternating order, and each" : 'In each round, the build'} is called repeatedly for ${roundTime} ms. Every case is warmed up for ${warmupTime} ms before the first measurement. In total, each build was called ${formatCount(fewestCalls)} to ${formatCount(mostCalls)} times per case, depending on how fast the case is.`,
     '',
-    `The operations per second are the median over the rounds${machines > 1 ? ', and then over the runners' : ''}. They depend on the machine, so only the change is comparable between runs.`,
+    `The operations per second are the median over all rounds${machines > 1 ? ', and then over the runners' : ''}. They depend on the machine, so only the change is comparable between runs.`,
     ...(comparing
       ? [
           '',
-          machines > 1
-            ? `**Change** is the geometric mean of the per-round ratios (${head} / ${base}), first on each runner, then over the ${machines} runners. **±** is its 95% confidence interval, computed from how much the ${machines} runners disagree (Student's t, ${machines - 1} degrees of freedom). That includes differences between machines and worker threads, not just noise from round to round.`
-            : `**Change** is the geometric mean of the per-round ratios (${head} / ${base}). **±** is its 95% confidence interval, computed across the ${rounds} rounds. It only covers noise from round to round on this machine, not differences between machines or worker threads.`,
+          `**Change** is the geometric mean of the per-round ratios (${head} / ${base}), first within each pair of workers, then over all ${samples} pairs. **±** is its 95% confidence interval, computed from how much the ${samples} pairs disagree (Student's t, ${samples - 1} degrees of freedom). A worker's JIT sometimes settles into a state that is much faster or slower than usual for a case, and stays there; each pair settles independently${machines > 1 ? ', on different machines' : ''}, so the interval covers that too, not just noise from round to round.`,
           '',
           `- 🟢 / 🔴 **faster / slower**: changed by more than ${threshold * 100}%, and the interval doesn't include 0%.`,
           `- 🟡 **unclear**: changed by more than ${threshold * 100}%, but the interval includes 0%. The measurement was too noisy; rerun the job.`,
@@ -175,7 +175,7 @@ export const report = (runs: RunResult[], labels: Labels): string => {
     '',
     '</details>',
     '',
-    `<sub>n = ${machines > 1 ? `${machines} runners × ` : ''}${rounds} rounds of ${roundTime} ms per build and case. Node ${nodes}, ${cpus}.</sub>`,
+    `<sub>n = ${machines > 1 ? `${machines} runners × ` : ''}${pairs} worker ${pairWord} × ${rounds} rounds of ${roundTime} ms per build and case. Node ${nodes}, ${cpus}.</sub>`,
     '',
   ]
   return lines.join('\n')
