@@ -85,4 +85,36 @@ describe('isJsonValue', () => {
     const shared = { a: 1 }
     expect(isJsonValue({ x: shared, y: [shared, shared] })).toEqual(true)
   })
+  it('invalidates indirectly circular data', () => {
+    const a: Record<string, unknown> = {}
+    const b: Record<string, unknown> = { a }
+    a.b = b
+    expect(isJsonValue(a)).toEqual(false)
+    expect(isJsonValue({ wrapper: [a] })).toEqual(false)
+  })
+  it('invalidates circular data through arrays and objects', () => {
+    const arr: unknown[] = [1]
+    arr.push({ nested: [arr] })
+    expect(isJsonValue(arr)).toEqual(false)
+  })
+  it('invalidates long cycles', () => {
+    const head: Record<string, unknown> = {}
+    let current = head
+    for (let i = 0; i < 1000; i++) {
+      const next: Record<string, unknown> = {}
+      current.next = next
+      current = next
+    }
+    current.next = head
+    expect(isJsonValue(head)).toEqual(false)
+  })
+  it('validates sparse arrays', () => {
+    expect(isJsonValue([, 1])).toEqual(true)
+  })
+  it('invalidates deeply nested non-JSON values', () => {
+    expect(isJsonValue({ a: [{ b: [undefined] }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: new Date() }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: () => 1 }] })).toEqual(false)
+    expect(isJsonValue({ a: [{ b: Symbol() }] })).toEqual(false)
+  })
 })

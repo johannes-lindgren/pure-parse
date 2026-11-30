@@ -7,26 +7,20 @@ import { JsonValue } from '../common'
  * @param data
  */
 export const isJsonValue: Guard<JsonValue> = (data): data is JsonValue => {
+  if (isJsonPrimitive(data)) {
+    return true
+  }
   // Iterative, so that the depth of the data is not limited by the call stack
-  const stack: { value: unknown; leave: boolean }[] = [
-    { value: data, leave: false },
-  ]
+  const stack: unknown[] = [data]
+  // The objects on the path from the root to the current value
   const ancestors = new Set<object>()
   while (stack.length > 0) {
-    const { value, leave } = stack.pop()!
-    if (leave) {
-      ancestors.delete(value as object)
+    const value = stack.pop()
+    if (value === leave) {
+      ancestors.delete(stack.pop() as object)
       continue
     }
-    if (
-      value === null ||
-      typeof value === 'boolean' ||
-      typeof value === 'number' ||
-      typeof value === 'string'
-    ) {
-      continue
-    }
-    if (typeof value !== 'object') {
+    if (typeof value !== 'object' || value === null) {
       return false
     }
     const isArray = Array.isArray(value)
@@ -38,10 +32,42 @@ export const isJsonValue: Guard<JsonValue> = (data): data is JsonValue => {
       return false
     }
     ancestors.add(value)
-    stack.push({ value, leave: true })
-    ;(isArray ? value : Object.values(value)).forEach((child: unknown) => {
-      stack.push({ value: child, leave: false })
-    })
+    stack.push(value, leave)
+    if (isArray) {
+      for (let i = 0; i < value.length; i++) {
+        // Skip holes in sparse arrays
+        if (!(i in value)) {
+          continue
+        }
+        const child: unknown = value[i]
+        if (!isJsonPrimitive(child)) {
+          stack.push(child)
+        }
+      }
+    } else {
+      for (const key in value) {
+        if (!Object.prototype.hasOwnProperty.call(value, key)) {
+          continue
+        }
+        const child: unknown = (value as Record<string, unknown>)[key]
+        if (!isJsonPrimitive(child)) {
+          stack.push(child)
+        }
+      }
+    }
   }
   return true
 }
+
+const isJsonPrimitive = (
+  data: unknown,
+): data is null | boolean | number | string =>
+  data === null ||
+  typeof data === 'boolean' ||
+  typeof data === 'number' ||
+  typeof data === 'string'
+
+/**
+ * Marks the end of an object on the stack; the object is below it
+ */
+const leave = Symbol('leave')
