@@ -16,53 +16,87 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Each side is built in isolation, with its own pnpm and Node versions
+  build:
+    name: Build ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - side: base
+            ref: ${{ github.event.pull_request.base.sha }}
+          # The default ref: the PR merged into its base
+          - side: head
+            ref: ''
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm exec turbo run build --filter=pure-parse
+      # package.json marks the build as ES modules
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.side }}
+          path: |
+            packages/pure-parse/package.json
+            packages/pure-parse/dist
+          retention-days: 1
+
+  # Both builds run in the same process on the same machine; timings from
+  # different runners can't be compared
   compare:
     name: Compare with base
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Check out PR
+      - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: head
-          persist-credentials: false
-      - name: Check out base
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: base
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: head/package.json
       - name: Set up node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: head/.nvmrc
+          node-version-file: .nvmrc
           cache: 'pnpm'
-          cache-dependency-path: |
-            head/pnpm-lock.yaml
-            base/pnpm-lock.yaml
-      - name: Build base
-        working-directory: base
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec turbo run build --filter=pure-parse
-      - name: Build PR
-        working-directory: head
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec turbo run build --filter=pure-parse
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter benchmark-compare
+      - name: Download base build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-base
+          path: ${{ runner.temp }}/base
+      - name: Download PR build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-head
+          path: ${{ runner.temp }}/head
       - name: Run benchmark
-        working-directory: head/packages/benchmark-compare
+        working-directory: packages/benchmark-compare
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           node src/index.js \
-            --base ../../../base/packages/pure-parse/dist/index.js \
-            --head ../pure-parse/dist/index.js \
+            --base "$RUNNER_TEMP/base/dist/index.js" \
+            --head "$RUNNER_TEMP/head/dist/index.js" \
             --base-label "$BASE_REF" \
             --head-label 'this PR' \
             --markdown "$RUNNER_TEMP/benchmark.md"
