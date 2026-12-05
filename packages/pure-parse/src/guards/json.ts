@@ -7,26 +7,44 @@ import { JsonValue } from '../common'
  * @param data
  */
 export const isJsonValue: Guard<JsonValue> = (data): data is JsonValue => {
-  if (data === null) {
+  if (isJsonPrimitive(data)) {
     return true
   }
-  if (typeof data === 'boolean') {
-    return true
-  }
-  if (typeof data === 'number') {
-    return true
-  }
-  if (typeof data === 'string') {
-    return true
+  if (typeof data !== 'object' || data === null) {
+    return false
   }
   if (Array.isArray(data)) {
-    return data.every(isJsonValue)
+    for (let i = 0; i < data.length; i++) {
+      // Skip holes in sparse arrays
+      if (!(i in data)) {
+        continue
+      }
+      const child: unknown = data[i]
+      if (!isJsonPrimitive(child) && !isJsonValue(child)) {
+        return false
+      }
+    }
+    return true
   }
-  if (typeof data === 'object') {
-    if (Object.getPrototypeOf(data) !== Object.prototype) {
+  if (Object.getPrototypeOf(data) !== Object.prototype) {
+    return false
+  }
+  for (const key in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, key)) {
+      continue
+    }
+    const child: unknown = (data as Record<string, unknown>)[key]
+    if (!isJsonPrimitive(child) && !isJsonValue(child)) {
       return false
     }
-    return Object.entries(data).every(isJsonValue)
   }
-  return false
+  return true
 }
+
+const isJsonPrimitive = (
+  data: unknown,
+): data is null | boolean | number | string =>
+  data === null ||
+  typeof data === 'boolean' ||
+  typeof data === 'number' ||
+  typeof data === 'string'
