@@ -1,24 +1,32 @@
 name: Benchmark comparison
 # Compares the speed of the PR with its base branch and comments the result
+# Runs only on PRs with the `benchmark` label: when the label is added, and on
+# every push while it stays on the PR
 on:
   pull_request:
-    paths:
-      - 'packages/pure-parse/**'
-      - '!packages/pure-parse/docs/**'
-      - 'packages/benchmark-compare/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/benchmark-compare.yml'
+    types: [opened, synchronize, reopened, labeled]
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  # Runs that skip the benchmark (e.g. another label was added) get a group of
+  # their own, so they don't cancel a benchmark in progress
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number }}${{
+    !(github.event.action == 'labeled' && github.event.label.name == 'benchmark'
+    || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'benchmark'))
+    && format('-skip-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   # Each side is built in isolation, with its own pnpm and Node versions
   build:
     name: Build ${{ matrix.side }}
+    # The later jobs need this one, so they are skipped with it.
+    # Keep in step with the concurrency group above.
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'benchmark'
+      || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'benchmark')
     runs-on: ubuntu-latest
     permissions:
       contents: read
