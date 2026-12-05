@@ -86,8 +86,11 @@ const formatOps = (ops: number | undefined) => {
   return ops.toFixed(0)
 }
 
-const formatPercent = (x: number) =>
-  `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)}%`
+const formatPercent = (x: number) => {
+  // Rounded first, so that small negative changes don't show as "-0%"
+  const percent = Math.round(x * 100)
+  return `${percent > 0 ? '+' : ''}${percent === 0 ? 0 : percent}%`
+}
 
 const formatChange = (change: Change | undefined) => {
   if (!change) return 'n/a'
@@ -122,8 +125,8 @@ export const report = (runs: RunResult[], labels: Labels): string => {
     `**${group}**`,
     '',
     comparing
-      ? `| | Function | Input | ${base} | ${head} | Change |`
-      : `| Function | Input | ${head} |`,
+      ? `| | Function | Input | ${base} (ops/s) | ${head} (ops/s) | Change |`
+      : `| Function | Input | ${head} (ops/s) |`,
     comparing ? '|---|---|---|--:|--:|--:|' : '|---|---|--:|',
     ...rows
       .filter((r) => r.group === group)
@@ -161,7 +164,7 @@ export const report = (runs: RunResult[], labels: Labels): string => {
     '',
     `**Sample size.** The benchmark ran on ${where}. ${machines > 1 ? 'Each runner' : 'It'} started ${pairs} fresh ${pairWord} of workers, one after the other, and measured ${rounds} rounds per case with each pair, so n = ${n} measurements per build and case. ${comparing ? "Each pair has one worker thread per build, so the builds can't affect each other's JIT optimizations. In each round, both builds run back to back, in alternating order, and each" : 'In each round, the build'} is called repeatedly for ${roundTime} ms. Every case is warmed up for ${warmupTime} ms before the first measurement. In total, each build was called ${formatCount(fewestCalls)} to ${formatCount(mostCalls)} times per case, depending on how fast the case is.`,
     '',
-    `The operations per second are the median over all rounds${machines > 1 ? ', and then over the runners' : ''}. They depend on the machine, so only the change is comparable between runs.`,
+    `**Operations per second** (M = million, k = thousand) are the median over all rounds${machines > 1 ? ', and then over the runners' : ''}. They depend on the machine, so only the change is comparable between runs.${comparing ? ' The change is computed from paired rounds instead, so it can differ slightly from the ratio of the two medians.' : ''}`,
     ...(comparing
       ? [
           '',
