@@ -65,20 +65,17 @@ jobs:
             packages/pure-parse/dist
           retention-days: 1
 
-  # Each runner times both builds side by side; timings from different
-  # machines can't be compared directly. Several runners show how much the
-  # result depends on the machine.
+  # Times both builds side by side, on one runner. 20 fresh pairs of workers
+  # with 10 rounds each: most of the noise comes from the pairs, not from the
+  # rounds. One job, so GitHub rounds up to whole minutes only once.
   compare:
-    name: Compare on runner ${{ matrix.runner }}
+    name: Compare
     needs: build
     runs-on: ubuntu-latest
-    # A run normally takes about 3 minutes
+    # A run normally takes about 5.5 minutes
     timeout-minutes: 15
     permissions:
       contents: read
-    strategy:
-      matrix:
-        runner: [1, 2, 3, 4, 5]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,52 +99,16 @@ jobs:
       - name: Run benchmark
         working-directory: packages/benchmark-compare
         env:
-          RUNNER_INDEX: ${{ matrix.runner }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           node src/index.ts \
             --base "$RUNNER_TEMP/base/dist/index.js" \
             --head "$RUNNER_TEMP/head/dist/index.js" \
-            --pairs 5 \
-            --rounds 20 \
-            --json "$RUNNER_TEMP/result-$RUNNER_INDEX.json"
-      - name: Upload result
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: benchmark-result-${{ matrix.runner }}
-          path: ${{ runner.temp }}/result-${{ matrix.runner }}.json
-          retention-days: 1
-
-  report:
-    name: Report
-    needs: compare
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - name: Download results
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: benchmark-result-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/results
-      - name: Combine results
-        working-directory: packages/benchmark-compare
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          node src/aggregate.ts \
             --base-label "$BASE_REF" \
             --head-label 'this PR' \
-            --markdown "$RUNNER_TEMP/benchmark.md" \
-            "$RUNNER_TEMP"/results/*.json
+            --pairs 20 \
+            --rounds 10 \
+            --markdown "$RUNNER_TEMP/benchmark.md"
           cat "$RUNNER_TEMP/benchmark.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,7 +120,7 @@ jobs:
   # Separate job, so that the PR's code never runs with write access
   comment:
     name: Comment result
-    needs: report
+    needs: compare
     # Fork PRs only get a read-only token
     if: ${{ !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest

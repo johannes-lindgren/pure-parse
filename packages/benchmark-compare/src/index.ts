@@ -30,9 +30,9 @@ const { values: args } = parseArgs({
     // Only cases whose function name includes this
     filter: { type: 'string' },
     // Fresh pairs of workers, one after the other
-    pairs: { type: 'string', default: '5' },
+    pairs: { type: 'string', default: '20' },
     // Rounds per case and pair
-    rounds: { type: 'string', default: '40' },
+    rounds: { type: 'string', default: '10' },
     time: { type: 'string', default: '10' },
   },
 })
@@ -40,7 +40,8 @@ const { values: args } = parseArgs({
 const pairs = Number(args.pairs)
 const rounds = Number(args.rounds)
 const roundTime = Number(args.time)
-const warmupTime = 200
+// Enough for V8 to optimize even the slowest case
+const warmupTime = 50
 
 type Label = 'base' | 'head'
 type Build = { label: Label; path: string }
