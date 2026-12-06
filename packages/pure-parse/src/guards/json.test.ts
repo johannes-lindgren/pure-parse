@@ -64,6 +64,92 @@ describe('isJsonValue', () => {
     }
     expect(isJsonValue(complexJson)).toEqual(true)
   })
+  it('validates deeply nested data', () => {
+    let nested: unknown = null
+    for (let i = 0; i < 100_000; i++) {
+      nested = i % 2 === 0 ? [nested] : { a: nested }
+    }
+    expect(isJsonValue(nested)).toEqual(true)
+  })
+  it('invalidates circular objects', () => {
+    const obj: Record<string, unknown> = { a: 1 }
+    obj.self = obj
+    expect(isJsonValue(obj)).toEqual(false)
+  })
+  it('invalidates circular arrays', () => {
+    const arr: unknown[] = [1]
+    arr.push([arr])
+    expect(isJsonValue(arr)).toEqual(false)
+  })
+  it('validates shared references', () => {
+    const shared = { a: 1 }
+    expect(isJsonValue({ x: shared, y: [shared, shared] })).toEqual(true)
+  })
+  it('invalidates indirectly circular data', () => {
+    const a: Record<string, unknown> = {}
+    const b: Record<string, unknown> = { a }
+    a.b = b
+    expect(isJsonValue(a)).toEqual(false)
+    expect(isJsonValue({ wrapper: [a] })).toEqual(false)
+  })
+  it('invalidates circular data through arrays and objects', () => {
+    const arr: unknown[] = [1]
+    arr.push({ nested: [arr] })
+    expect(isJsonValue(arr)).toEqual(false)
+  })
+  it('invalidates long cycles', () => {
+    const head: Record<string, unknown> = {}
+    let current = head
+    for (let i = 0; i < 1000; i++) {
+      const next: Record<string, unknown> = {}
+      current.next = next
+      current = next
+    }
+    current.next = head
+    expect(isJsonValue(head)).toEqual(false)
+  })
+  // Around and past the depth where the recursive check hands over to the
+  // iterative one
+  describe.each([1, 99, 100, 101, 102, 1000])('at depth %i', (depth) => {
+    const chain = (leaf: unknown) => {
+      const root: Record<string, unknown> = {}
+      let current = root
+      for (let i = 1; i < depth; i++) {
+        const next: Record<string, unknown> = {}
+        current.next = i % 2 === 0 ? [next] : next
+        current = next
+      }
+      current.next = leaf
+      return root
+    }
+    it('validates JSON', () => {
+      expect(isJsonValue(chain(null))).toEqual(true)
+      expect(isJsonValue(chain({ a: [1, 'b'] }))).toEqual(true)
+    })
+    it('invalidates non-JSON values', () => {
+      expect(isJsonValue(chain(new Date()))).toEqual(false)
+      expect(isJsonValue(chain([undefined]))).toEqual(false)
+    })
+    it('validates shared references', () => {
+      const shared = { a: 1 }
+      expect(isJsonValue(chain({ x: shared, y: [shared, shared] }))).toEqual(
+        true,
+      )
+    })
+    it('invalidates cycles back to the root', () => {
+      const root = chain(null)
+      let current = root
+      while (current.next !== null) {
+        const next = current.next as Record<string, unknown> | unknown[]
+        current = (Array.isArray(next) ? next[0] : next) as Record<
+          string,
+          unknown
+        >
+      }
+      current.next = root
+      expect(isJsonValue(root)).toEqual(false)
+    })
+  })
   it('validates sparse arrays', () => {
     expect(isJsonValue([, 1])).toEqual(true)
   })
