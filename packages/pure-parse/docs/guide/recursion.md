@@ -1,13 +1,19 @@
 # Recursion
 
-To define a self-referential validation function, use the [lazy](../api/common/lazy.md) function. This is useful for validating recursive data structures like trees.
+To define a self-referential validation function, use [lazyParser](../api/parsers/lazyParser.md) for parsers and [lazyGuard](../api/guards/lazyGuard.md) for guards. This is useful for validating recursive data structures like trees.
 
 For example:
 
 ::: code-group
 
 ```ts [Parser]
-import { lazy, type Parser, object, parseString, optional } from 'pure-parse'
+import {
+  lazyParser,
+  type Parser,
+  object,
+  parseString,
+  optional,
+} from 'pure-parse'
 
 type Person = {
   name: string
@@ -15,7 +21,7 @@ type Person = {
   mother?: Person
 }
 
-const parsePerson: Parser<Person> = lazy(() =>
+const parsePerson: Parser<Person> = lazyParser(() =>
   object({
     name: parseString,
     father: optional(parsePerson),
@@ -26,10 +32,10 @@ const parsePerson: Parser<Person> = lazy(() =>
 
 ```ts [Guard]
 import {
-  lazy,
+  lazyGuard,
   type Guard,
   objectGuard,
-  parseString,
+  isString,
   optionalGuard,
 } from 'pure-parse'
 
@@ -39,11 +45,11 @@ type Person = {
   mother?: Person
 }
 
-const isPerson: Guard<Person> = lazy(() =>
+const isPerson: Guard<Person> = lazyGuard(() =>
   objectGuard({
-    name: parseString,
-    father: optionalGuard(parsePerson),
-    mother: optionalGuard(parsePerson),
+    name: isString,
+    father: optionalGuard(isPerson),
+    mother: optionalGuard(isPerson),
   }),
 )
 ```
@@ -55,7 +61,7 @@ const isPerson: Guard<Person> = lazy(() =>
 
 There are two tricks to note here:
 
-1. The `lazy` function ensures that the code works at runtime. Without `lazy`, `parsePerson` would not be defined on the `father` and `mother` properties, leading to a runtime error.
+1. `lazyParser` and `lazyGuard` ensure that the code works at runtime. Without `lazy`, `parsePerson` would not be defined on the `father` and `mother` properties, leading to a runtime error.
    > TS2448: Block-scoped variable \* used before its declaration.
    ```ts
    const parsePerson: Parser<Person> = object({
@@ -70,7 +76,7 @@ There are two tricks to note here:
    > TS7022: \* implicitly has type any because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
    ```ts
    // TS7022 parsePerson implicitly has type any because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
-   const parsePerson = lazy(() =>
+   const parsePerson = lazyParser(() =>
      object({
        name: parseString,
        father: optional(parsePerson),
@@ -78,3 +84,20 @@ There are two tricks to note here:
      }),
    )
    ```
+
+## Circular and Deeply Nested Data
+
+Recursive parsers and guards call themselves once per level of nesting. When the data is nested deeper than the call stack allows, or is circular, `lazyParser` returns a failure and `lazyGuard` returns `false`, instead of throwing:
+
+```ts
+const person: Record<string, unknown> = { name: 'Alice' }
+person.mother = person
+
+parsePerson(person) // -> ParseFailure
+isPerson(person) // -> false
+```
+
+How deep the data can be depends on the JavaScript engine and on the schema.
+
+> [!WARNING]
+> [lazy](../api/common/lazy.md) also lets a validation function refer to itself, but it does not know whether it wraps a parser or a guard. It throws a `RangeError` on circular and deeply nested data. Use `lazyParser` and `lazyGuard` for recursion.

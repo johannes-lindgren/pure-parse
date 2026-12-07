@@ -2,7 +2,8 @@ import { isObject } from '../guards'
 import { OptionalParser, Parser } from './Parser'
 import { failure, ParseSuccess, propagateFailure, success } from './ParseResult'
 import { omitProperty, propertyAbsent } from '../internals'
-import { Infer, lazy } from '../common'
+import { Infer } from '../common'
+import { lazyParser } from './lazyParser'
 import { OptionalKeys, WithOptionalFields } from '../internals/utility-types'
 
 const notAnObjectMsg = 'Not an object'
@@ -108,18 +109,18 @@ Parser<OptionalKeys<T> extends undefined ? T : WithOptionalFields<T>> => {
 /**
  * Same as {@link object}, but performs just-in-time (JIT) compilation with the `Function` constructor, which greatly increases the execution speed of the validation.
  * However, the JIT compilation is slow and gets executed at the time when the validation function is constructed.
- * When invoking this function at the module level, it is recommended to wrap it in {@link lazy} to defer the JIT compilation to when the validation function is called for the first time.
+ * When invoking this function at the module level, it is recommended to wrap it in {@link lazyParser} to defer the JIT compilation to when the validation function is called for the first time.
  * This function will be blocked in environments where the `Function` constructor is blocked; for example, when the [Content-Security-Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy) policy is set without the `'unsafe-eval`' directive.
  * @see {@link object} for a non-compiled version of this function.
- * @see {@link lazy} for deferring the JIT compilation.
+ * @see {@link lazyParser} for deferring the JIT compilation.
  * @see {@link objectStrictCompiled} for a strict version.
  * @example
  * Defer the JIT compilation to when the validation function is called for the first time.
  * ```ts
- * const isUser = lazy(() => objectCompiled({
- *  id: isNumber,
- *  name: isString,
- * })
+ * const parseUser = lazyParser(() => objectCompiled({
+ *  id: parseNumber,
+ *  name: parseString,
+ * }))
  * ```
  * @see {@link object} for a non-just-in-time compiled version of this function.
  * @param schema maps keys to validation functions.
