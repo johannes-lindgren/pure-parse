@@ -1,7 +1,9 @@
 /**
  * Creates a lazy-loaded function that initializes the function only when it is called for the first time.
- * With `lazy`, you can create recursive parsers without running into circular dependencies.
- * Also useful to lazily initialize just-in-time compiled parsers and guards.
+ * Useful to lazily initialize just-in-time compiled parsers and guards.
+ *
+ * With `lazy`, you can also create recursive parsers without running into circular dependencies.
+ * However, `lazy` throws a `RangeError` when the data is circular or too deeply nested for the call stack.
  * @example
  * Create recursive parsers with `lazy`.
  * Note that you must use explicit type annotations:
@@ -21,6 +23,7 @@
  *   }),
  * )
  * ```
+ * @deprecated Use {@link lazyParser} for parsers and {@link lazyGuard} for guards. They also defer construction, and return a failure instead of throwing when the data is circular or too deeply nested.
  * @param constructFn
  */
 export const lazy = <T extends (...args: never[]) => unknown>(

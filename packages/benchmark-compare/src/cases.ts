@@ -334,6 +334,70 @@ export const cases: Case[] = [
     },
     tree(5),
   ),
+  build(
+    T,
+    'lazy',
+    'a tree of 63 nodes (guard)',
+    (pp) => {
+      const isNode: PureParse.Guard<Tree> = pp.lazy(() =>
+        pp.objectGuard({ value: pp.isNumber, children: pp.arrayGuard(isNode) }),
+      )
+      return isNode
+    },
+    tree(5),
+  ),
+  build(
+    T,
+    'lazy',
+    'a user (deferred objectCompiled)',
+    (pp) => pp.lazy(() => userParser(pp, pp.objectCompiled)),
+    validUser,
+  ),
+  build(
+    T,
+    'lazy',
+    'a user (deferred objectGuardCompiled)',
+    (pp) => pp.lazy(() => userGuard(pp, pp.objectGuardCompiled)),
+    validUser,
+  ),
+  build(
+    T,
+    'lazyParser',
+    'a user (deferred objectCompiled)',
+    (pp) => pp.lazyParser(() => userParser(pp, pp.objectCompiled)),
+    validUser,
+  ),
+  build(
+    T,
+    'lazyGuard',
+    'a user (deferred objectGuardCompiled)',
+    (pp) => pp.lazyGuard(() => userGuard(pp, pp.objectGuardCompiled)),
+    validUser,
+  ),
+  build(
+    T,
+    'lazyParser',
+    'a tree of 63 nodes',
+    (pp) => {
+      const parseNode: PureParse.Parser<Tree> = pp.lazyParser(() =>
+        pp.object({ value: pp.parseNumber, children: pp.array(parseNode) }),
+      )
+      return parseNode
+    },
+    tree(5),
+  ),
+  build(
+    T,
+    'lazyGuard',
+    'a tree of 63 nodes',
+    (pp) => {
+      const isNode: PureParse.Guard<Tree> = pp.lazyGuard(() =>
+        pp.objectGuard({ value: pp.isNumber, children: pp.arrayGuard(isNode) }),
+      )
+      return isNode
+    },
+    tree(5),
+  ),
 
   build(
     M,
