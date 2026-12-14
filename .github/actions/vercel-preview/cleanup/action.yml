@@ -14,6 +14,10 @@ inputs:
   name:
     description: Preview name, e.g. pr-123.
     required: true
+  root-directory:
+    description: The project's Root Directory setting in Vercel, if set.
+    required: false
+    default: ''
   vercel-version:
     description: Vercel CLI version.
     required: false
@@ -28,10 +32,13 @@ runs:
         VERCEL_ORG_ID: ${{ inputs.account-id }}
         VERCEL_PROJECT_ID: ${{ inputs.project-id }}
         PREVIEW: ${{ inputs.name }}
+        ROOT_DIRECTORY: ${{ inputs.root-directory }}
         VERCEL: npx --yes vercel@${{ inputs.vercel-version }}
       run: |
         set -o pipefail
         cd "$(mktemp -d "$RUNNER_TEMP/vercel-XXXXXX")"
+        # The CLI can't load the project unless its Root Directory exists
+        mkdir -p "${ROOT_DIRECTORY:-.}"
         for _ in $(seq 1 20); do
           ids=$($VERCEL list --meta "preview=$PREVIEW" --limit 100 --json | jq -r '.deployments[].id')
           if [ -z "$ids" ]; then

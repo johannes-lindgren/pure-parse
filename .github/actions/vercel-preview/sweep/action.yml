@@ -14,6 +14,10 @@ inputs:
   names:
     description: Preview names, space-separated.
     required: true
+  root-directory:
+    description: The project's Root Directory setting in Vercel, if set.
+    required: false
+    default: ''
   vercel-version:
     description: Vercel CLI version.
     required: false
@@ -28,10 +32,13 @@ runs:
         VERCEL_ORG_ID: ${{ inputs.account-id }}
         VERCEL_PROJECT_ID: ${{ inputs.project-id }}
         NAMES: ${{ inputs.names }}
+        ROOT_DIRECTORY: ${{ inputs.root-directory }}
         VERCEL: npx --yes vercel@${{ inputs.vercel-version }}
       run: |
         set -o pipefail
         cd "$(mktemp -d "$RUNNER_TEMP/vercel-XXXXXX")"
+        # The CLI can't load the project unless its Root Directory exists
+        mkdir -p "${ROOT_DIRECTORY:-.}"
         failed=0
         for preview in $NAMES; do
           for round in $(seq 1 20); do

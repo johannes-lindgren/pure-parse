@@ -50,3 +50,6 @@ jobs:
     permissions:
       contents: read
     uses: $/.github/workflows/deploy-docs.yml
+    # Called workflows don't get the repo's secrets unless they're passed on
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
