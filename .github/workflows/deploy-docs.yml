@@ -4,6 +4,9 @@ name: Deploy docs
 
 on:
   workflow_call:
+    secrets:
+      VERCEL_TOKEN:
+        required: true
   workflow_dispatch:
 
 permissions:
