@@ -141,12 +141,17 @@ There are two caveats of using compiled parsers:
 
 Construction of parsers does have a tiny overhead: it takes about half the time to construct a parser as it does to validate a value with that parser.
 
-However, the just-in-time (JIT) [compiled parsers](/api/parsers/object#objectJit) take about 50 times longer to construct than their non-JIT counterparts. If a project defines a lot of JIT-compiled parsers at the module level, it _can_ be worth deferring their initialization with the [lazy](/api/common/lazy) higher-order function:
+However, the just-in-time (JIT) [compiled parsers](/api/parsers/object#objectJit) take about 50 times longer to construct than their non-JIT counterparts. If a project defines a lot of JIT-compiled parsers at the module level, it _can_ be worth deferring their initialization with [lazyParser](/api/parsers/lazyParser) (or [lazyGuard](/api/guards/lazyGuard) for guards):
 
 ```ts
-import { lazy, parseString, parseNumber, objectCompiled } from 'pure-parse'
+import {
+  lazyParser,
+  parseString,
+  parseNumber,
+  objectCompiled,
+} from 'pure-parse'
 
-const parseUser = lazy(() =>
+const parseUser = lazyParser(() =>
   objectCompiled({
     name: parseString,
     age: parseNumber,
@@ -161,4 +166,4 @@ parseUser({
 ```
 
 > [!TIP]
-> Do not optimize prematurely: only use `lazy` if you have a performance problem.
+> Do not optimize prematurely: only defer construction if you have a performance problem.
