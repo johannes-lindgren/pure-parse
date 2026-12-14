@@ -138,5 +138,28 @@ describe('lazyParser', () => {
       shouldThrow = false
       expect(parse({ v: 1 })).toEqual(success({ v: 1 }))
     })
+    it('fails when a parser throws deep in the recursion', () => {
+      const parse: Parser<Node> = lazyParser(() =>
+        object({
+          v: (data) => {
+            if (data === 3) {
+              throw new Error('custom')
+            }
+            return parseNumber(data)
+          },
+          next: optional(parse),
+        }),
+      )
+      expect(parse({ v: 1, next: { v: 2, next: { v: 3 } } })).toEqual(stopped)
+    })
+    it('fails when a getter in the data throws', () => {
+      const data = {
+        v: 1,
+        get next(): unknown {
+          throw new TypeError('getter')
+        },
+      }
+      expect(parseNode(data)).toEqual(stopped)
+    })
   })
 })

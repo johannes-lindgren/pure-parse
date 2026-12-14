@@ -102,5 +102,28 @@ describe('lazyGuard', () => {
       shouldThrow = false
       expect(guard({ v: 1 })).toBe(true)
     })
+    it('returns false when a guard throws deep in the recursion', () => {
+      const guard: Guard<Node> = lazyGuard(() =>
+        objectGuard({
+          v: (data): data is number => {
+            if (data === 3) {
+              throw new Error('custom')
+            }
+            return isNumber(data)
+          },
+          next: optionalGuard(guard),
+        }),
+      )
+      expect(guard({ v: 1, next: { v: 2, next: { v: 3 } } })).toBe(false)
+    })
+    it('returns false when a getter in the data throws', () => {
+      const data = {
+        v: 1,
+        get next(): unknown {
+          throw new TypeError('getter')
+        },
+      }
+      expect(isNode(data)).toBe(false)
+    })
   })
 })
