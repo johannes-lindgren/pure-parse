@@ -2,14 +2,16 @@ import { Parser } from './Parser'
 import { failure } from './ParseResult'
 import { lazyRecursive } from '../internals/recursive'
 
-const tooDeep = () =>
+const onError = () =>
   failure(
-    'Maximum recursion depth exceeded: the data is too deeply nested, or circular',
+    'Validation stopped: the data is too deeply nested or circular, or a validator threw an error',
   )
 
 /**
  * Creates a recursive parser. Like {@link lazy}, it constructs the parser on the first call, so the parser can refer to itself.
  * Unlike {@link lazy}, it never throws: if the data is too deep for the call stack, or circular, the parser returns a failure.
+ *
+ * It returns a failure for any error thrown inside the recursion, including one thrown by a custom parser.
  * @example
  * Note that you must use explicit type annotations:
  * ```ts
@@ -36,4 +38,4 @@ const tooDeep = () =>
  * @param constructFn returns the parser. It is called once, on the first call.
  */
 export const lazyParser = <T>(constructFn: () => Parser<T>): Parser<T> =>
-  lazyRecursive(constructFn, tooDeep)
+  lazyRecursive(constructFn, onError)

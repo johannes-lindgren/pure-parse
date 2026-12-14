@@ -22,8 +22,8 @@ const deepNode = (depth: number): Node => {
   return node
 }
 
-const tooDeep = failure(
-  'Maximum recursion depth exceeded: the data is too deeply nested, or circular',
+const stopped = failure(
+  'Validation stopped: the data is too deeply nested or circular, or a validator threw an error',
 )
 
 describe('lazyParser', () => {
@@ -66,13 +66,13 @@ describe('lazyParser', () => {
     it('fails when an object refers to itself', () => {
       const node: Record<string, unknown> = { v: 1 }
       node.next = node
-      expect(parseNode(node)).toEqual(tooDeep)
+      expect(parseNode(node)).toEqual(stopped)
     })
     it('fails when the cycle is longer', () => {
       const a: Record<string, unknown> = { v: 1 }
       const b: Record<string, unknown> = { v: 2, next: a }
       a.next = { v: 3, next: b }
-      expect(parseNode(a)).toEqual(tooDeep)
+      expect(parseNode(a)).toEqual(stopped)
     })
     it('fails with indirect recursion', () => {
       type Person = { family?: Family }
@@ -104,7 +104,7 @@ describe('lazyParser', () => {
   })
   describe('deep data', () => {
     it('fails instead of throwing', () => {
-      expect(parseNode(deepNode(100_001))).toEqual(tooDeep)
+      expect(parseNode(deepNode(100_001))).toEqual(stopped)
     })
     it('fails instead of throwing, inside other parsers', () => {
       expect(array(parseNode)([deepNode(100_001)])).toEqual(
@@ -119,7 +119,7 @@ describe('lazyParser', () => {
     })
   })
   describe('other errors', () => {
-    it('rethrows errors that are not stack overflows', () => {
+    it('fails when a parser throws', () => {
       const error = new Error('custom')
       let shouldThrow = true
       const parse: Parser<Node> = lazyParser(() =>
@@ -133,7 +133,7 @@ describe('lazyParser', () => {
           next: optional(parse),
         }),
       )
-      expect(() => parse({ v: 1, next: { v: 2 } })).toThrow(error)
+      expect(parse({ v: 1, next: { v: 2 } })).toEqual(stopped)
       // Recovers: the next call is again the outermost call
       shouldThrow = false
       expect(parse({ v: 1 })).toEqual(success({ v: 1 }))

@@ -99,5 +99,7 @@ isPerson(person) // -> false
 
 How deep the data can be depends on the JavaScript engine and on the schema.
 
+JavaScript engines don't report stack overflows with an error type of their own, so `lazyParser` and `lazyGuard` catch every error thrown inside the recursion, including one thrown by a custom parser or guard. Other parsers and guards don't catch errors.
+
 > [!WARNING]
 > [lazy](../api/common/lazy.md) also lets a validation function refer to itself, but it does not know whether it wraps a parser or a guard. It throws a `RangeError` on circular and deeply nested data. Use `lazyParser` and `lazyGuard` for recursion.

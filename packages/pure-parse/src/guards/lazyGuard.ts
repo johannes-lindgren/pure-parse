@@ -1,11 +1,13 @@
 import { Guard } from './Guard'
 import { lazyRecursive } from '../internals/recursive'
 
-const tooDeep = () => false
+const onError = () => false
 
 /**
  * Creates a recursive guard. Like {@link lazy}, it constructs the guard on the first call, so the guard can refer to itself.
  * Unlike {@link lazy}, it never throws: if the data is too deep for the call stack, or circular, the guard returns `false`.
+ *
+ * It returns `false` for any error thrown inside the recursion, including one thrown by a custom guard.
  * @example
  * Note that you must use explicit type annotations:
  * ```ts
@@ -32,4 +34,4 @@ const tooDeep = () => false
  * @param constructFn returns the guard. It is called once, on the first call.
  */
 export const lazyGuard = <T>(constructFn: () => Guard<T>): Guard<T> =>
-  lazyRecursive(constructFn, tooDeep) as Guard<T>
+  lazyRecursive(constructFn, onError) as Guard<T>

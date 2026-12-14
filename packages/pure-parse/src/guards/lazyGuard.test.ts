@@ -83,7 +83,7 @@ describe('lazyGuard', () => {
     })
   })
   describe('other errors', () => {
-    it('rethrows errors that are not stack overflows', () => {
+    it('returns false when a guard throws', () => {
       const error = new Error('custom')
       let shouldThrow = true
       const guard: Guard<Node> = lazyGuard(() =>
@@ -97,7 +97,7 @@ describe('lazyGuard', () => {
           next: optionalGuard(guard),
         }),
       )
-      expect(() => guard({ v: 1, next: { v: 2 } })).toThrow(error)
+      expect(guard({ v: 1, next: { v: 2 } })).toBe(false)
       // Recovers: the next call is again the outermost call
       shouldThrow = false
       expect(guard({ v: 1 })).toBe(true)
