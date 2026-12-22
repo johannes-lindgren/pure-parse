@@ -9,7 +9,7 @@
     "format": "prettier . --write"
   },
   "devDependencies": {
-    "turbo": "2.11.14",
-    "prettier": "3.10.2"
+    "turbo": "2.11.15",
+    "prettier": "3.10.3"
   }
 }
