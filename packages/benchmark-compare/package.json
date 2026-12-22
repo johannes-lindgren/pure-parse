@@ -8,7 +8,7 @@
     "check:types": "tsc"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "pure-parse": "workspace:*",
     "typescript": "6.0.3"
   }

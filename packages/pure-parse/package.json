@@ -64,18 +64,18 @@
     "@egjs/flicking-plugins": "4.8.1",
     "@egjs/vue3-flicking": "4.17.1",
     "dpdm": "4.3.0",
-    "highlight.js": "11.12.0",
-    "rolldown": "1.4.0",
-    "rolldown-plugin-dts": "0.30.5",
-    "sass-embedded": "1.108.2",
+    "highlight.js": "11.13.0",
+    "rolldown": "1.5.0",
+    "rolldown-plugin-dts": "0.31.1",
+    "sass-embedded": "1.109.0",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typedoc-vitepress-theme": "1.1.4",
     "typescript": "6.0.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vite-bundle-visualizer": "1.2.1",
     "vitepress": "1.6.4",
     "vitest": "5.1.2",
-    "wrangler": "4.172.0"
+    "wrangler": "4.173.1"
   }
 }
